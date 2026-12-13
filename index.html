@@ -32,7 +32,7 @@ footer{text-align:center;color:#8290a2;font-size:12px;padding:18px}
 <header><div class="brand">🏭 Zeal Enterprise</div><div class="sub">Production Details • آسان ریکارڈ، تلاش اور رپورٹ</div></header>
 <div class="wrap">
 <div class="tabs">
-<button class="tab active" data-tab="home">ڈیش بورڈ</button><button class="tab" data-tab="entry">نئی انٹری</button><button class="tab" data-tab="records">پروڈکشن ریکارڈ</button><button class="tab" data-tab="oven">اوون ڈیٹیلز</button>
+<button class="tab active" data-tab="home">ڈیش بورڈ</button><button class="tab" data-tab="entry">نئی انٹری</button><button class="tab" data-tab="records">پروڈکشن ریکارڈ</button><button class="tab" data-tab="oven">اوون ڈیٹیلز</button><button class="tab" data-tab="stock">ڈیلی اسٹاک</button>
 </div>
 <section id="home">
 <div class="stats">
@@ -61,6 +61,17 @@ footer{text-align:center;color:#8290a2;font-size:12px;padding:18px}
 <div class="grid" style="margin-bottom:12px"><div style="grid-column:span 2"><label>تلاش کریں: بیچ نمبر، سائز، تاریخ یا ریمارکس</label><input id="search" placeholder="یہاں لکھیں..."></div><div><label>تاریخ سے</label><input id="from" type="date"></div><div><label>تاریخ تک</label><input id="to" type="date"></div></div>
 <div class="actions" style="margin:0 0 12px"><button class="green" id="export">Excel/CSV ڈاؤن لوڈ</button><button class="secondary" id="clearFilter">فلٹر ختم کریں</button></div>
 <div class="tablewrap"><table><thead><tr><th>تاریخ</th><th>بیچ نمبر</th><th>سائز</th><th>کوانٹیٹی</th><th>فرسٹ ویٹ</th><th>سیکنڈ ویٹ</th><th>کل وزن</th><th>باٹم</th><th>وال</th><th>ریمارکس</th><th>عمل</th></tr></thead><tbody id="recordsBody"></tbody></table></div><p class="hint" id="recordCount"></p></div></section>
+<section id="stock" class="hidden">
+<div class="panel"><h2>📦 ڈیلی اسٹاک انٹری</h2>
+<p class="hint">تمام 37 سائز کے سامنے آج کا دستیاب اسٹاک درج کریں۔ خالی خانہ صفر شمار ہوگا۔ اسی تاریخ کا دوبارہ Save کرنے سے اسی دن کا ریکارڈ اپڈیٹ ہوگا۔</p>
+<div style="max-width:320px;margin:12px 0"><label>تاریخ</label><input id="stockDate" type="date" required></div>
+<div class="tablewrap"><table style="min-width:420px"><thead><tr><th>سائز</th><th>اسٹاک کوانٹیٹی</th></tr></thead><tbody id="stockInputs"></tbody></table></div>
+<div class="actions"><button class="primary" id="saveStock">ڈیلی اسٹاک محفوظ کریں</button><button class="secondary" id="clearStock">تمام خانے صاف کریں</button></div>
+</div>
+<div class="panel"><h2>📅 اسٹاک ہسٹری</h2><div class="actions" style="margin:0 0 12px"><button class="green" id="exportStock">اسٹاک ہسٹری Excel/CSV</button></div>
+<div class="tablewrap"><table style="min-width:520px"><thead><tr><th>تاریخ</th><th>کل سائز</th><th>کل اسٹاک</th><th>عمل</th></tr></thead><tbody id="stockHistoryBody"></tbody></table></div>
+<p class="hint" id="stockHistoryCount"></p></div>
+</section>
 <section id="oven" class="hidden">
 <div class="panel"><h2>🔥 نئی اوون انٹری</h2>
 <form id="ovenForm"><div class="grid">
@@ -80,11 +91,13 @@ const KEY='production_manager_v1';
 let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 let production=Array.isArray(saved?.production)?saved.production:initial.production;
 let oven=Array.isArray(saved?.oven)?saved.oven:initial.oven;
+let stockHistory=Array.isArray(saved?.stockHistory)?saved.stockHistory:[];
+const stockSizes=['Ac,8','Ac,10','Ac,40,c','Ac,40','Ac,50','Ac,60','Ac,65','Ac,75','Ac,80','Ac,100','Ac,120','Ac,100.New','Ac,120.New','Ac,135','Ac,150','Ac,180','Ac,190','Ac,200','Ac,250','Ac,280','Ac,290','Ac,360 Corban','Ac,370 Carbon','Ac,360 Rezan','Ac,370 Rezan','Ac,400','Ac,500','Ac,600','Buc,250','Buc,300','Buc,350','Buc,576','1200','Buc,450','Buc,500','Buc,600','Buc,700'];
 const $=id=>document.getElementById(id);
 const num=v=>Number(v)||0, fmt=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:2});
-function persist(){localStorage.setItem(KEY,JSON.stringify({production,oven}));render()}
+function persist(){localStorage.setItem(KEY,JSON.stringify({production,oven,stockHistory}));render()}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function show(tab){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='records')renderRecords()}
+function show(tab){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='records')renderRecords();if(tab==='stock')renderStock()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 function render(){let totalQty=production.reduce((a,r)=>a+num(r[3]),0),totalWeight=production.reduce((a,r)=>a+num(r[6]),0),batches=new Set(production.map(r=>r[1])).size;
 $('sCount').textContent=fmt(production.length);$('sQty').textContent=fmt(totalQty);$('sWeight').textContent=fmt(totalWeight);$('sBatch').textContent=fmt(batches);
@@ -92,6 +105,24 @@ $('recent').innerHTML=production.slice(-8).reverse().map(r=>`<tr><td>${esc(r[0])
 let sizes=[...new Set(production.map(r=>r[2]).filter(Boolean))];$('sizes').innerHTML=sizes.map(s=>`<option value="${esc(s)}">`).join('');
 $('ovenBody').innerHTML=oven.map((r,i)=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}<td><button class="danger" onclick="removeOven(${i})">حذف</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">ابھی کوئی اوون ریکارڈ نہیں</td></tr>';
 }
+function renderStock(){
+ const selected=$('stockDate').value;
+ const current=stockHistory.find(x=>x.date===selected);
+ $('stockInputs').innerHTML=stockSizes.map((size,i)=>`<tr><td>${esc(size)}</td><td><input class="stockQty" data-size="${esc(size)}" type="number" min="0" step="any" inputmode="decimal" value="${current?esc(current.items[size]??0):''}" placeholder="0" style="max-width:170px"></td></tr>`).join('');
+ $('stockHistoryBody').innerHTML=[...stockHistory].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${Object.keys(x.items||{}).length}</td><td>${fmt(Object.values(x.items||{}).reduce((a,v)=>a+num(v),0))}</td><td><button class="secondary" onclick="viewStock('${esc(x.date)}')">دیکھیں</button> <button class="danger" onclick="deleteStock('${esc(x.date)}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">ابھی کوئی اسٹاک ریکارڈ نہیں</td></tr>';
+ $('stockHistoryCount').textContent=`کل محفوظ دن: ${stockHistory.length}`;
+}
+window.viewStock=date=>{$('stockDate').value=date;renderStock();window.scrollTo({top:0,behavior:'smooth'})};
+window.deleteStock=date=>{if(confirm('کیا اس تاریخ کا اسٹاک ریکارڈ حذف کرنا ہے؟')){stockHistory=stockHistory.filter(x=>x.date!==date);persist();renderStock()}};
+$('stockDate').addEventListener('change',renderStock);
+$('saveStock').onclick=()=>{
+ const date=$('stockDate').value;if(!date){alert('براہِ کرم تاریخ منتخب کریں');return}
+ const items={};document.querySelectorAll('.stockQty').forEach(input=>{items[input.dataset.size]=num(input.value)});
+ const idx=stockHistory.findIndex(x=>x.date===date);const record={date,items};if(idx>=0)stockHistory[idx]=record;else stockHistory.push(record);
+ try{persist();renderStock();alert('ڈیلی اسٹاک کامیابی سے محفوظ ہوگیا')}catch(err){alert('اسٹاک محفوظ نہیں ہو سکا۔ موبائل کی اسٹوریج چیک کریں۔')}
+};
+$('clearStock').onclick=()=>document.querySelectorAll('.stockQty').forEach(input=>input.value='');
+$('exportStock').onclick=()=>{const headers=['Date',...stockSizes];const rows=stockHistory.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,...stockSizes.map(z=>x.items?.[z]??0)]);const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Zeal_Daily_Stock.csv';a.click();URL.revokeObjectURL(a.href)};
 function renderRecords(){let q=$('search').value.trim().toLowerCase(),f=$('from').value,t=$('to').value;
 let exactSize=q&&production.some(r=>String(r[2]??'').trim().toLowerCase()===q);
 let found=production.map((r,i)=>({r,i})).filter(({r})=>(!q||(exactSize?String(r[2]??'').trim().toLowerCase()===q:r.join(' ').toLowerCase().includes(q)))&&(!f||String(r[0])>=f)&&(!t||String(r[0])<=t));
@@ -124,7 +155,7 @@ $('ovenForm').onsubmit=e=>{
  }
 };
 $('export').onclick=()=>{let headers=['Date','Batch No','Size','Quantity','First Weigh','Second Weight','Total Weight','Bottom','WALL','Remarks'];let csv=[headers,...production].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Production_Details.csv';a.click();URL.revokeObjectURL(a.href)};
-$('date').value=new Date().toISOString().slice(0,10);render();
+$('date').value=new Date().toISOString().slice(0,10);$('stockDate').value=new Date().toISOString().slice(0,10);render();renderStock();
 </script><script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
